@@ -7,7 +7,7 @@ from bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemory
 from bedrock_agentcore.memory.integrations.strands.session_manager import AgentCoreMemorySessionManager
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from strands import Agent
-from strands.hooks import BeforeToolCallEvent, HookProvider, HookRegistry
+from strands.hooks import AfterToolCallEvent, BeforeToolCallEvent, HookProvider, HookRegistry
 from strands.models import BedrockModel
 from strands.tools.mcp import MCPClient
 
@@ -104,43 +104,49 @@ class AccessGuard(HookProvider):
 
 def run_agent(payload, context, content, local_tools=()):
     user = payload.get("user") or {"citizen_id": str(payload.get("actor_id") or "anonymous"), "role": "citizen"}
-    kwargs = {"model": model, "system_prompt": SYSTEM_PROMPT, "tools": list(local_tools), "hooks": [AccessGuard(user)]}
+    recorder = EvidenceRecorder()  # fresh per request, so evidence never leaks between turns or users
+    kwargs = {"model": model, "system_prompt": SYSTEM_PROMPT, "tools": list(local_tools), "hooks": [AccessGuard(user), recorder]}
     session_manager = _session_manager(payload, context)
     if session_manager:
         kwargs["session_manager"] = session_manager
     if not GATEWAY_URL:
-        return _run_with_evidence(Agent(**kwargs), content)
+        return _run_with_evidence(Agent(**kwargs), content, recorder)
     gateway = MCPClient(url=GATEWAY_URL, headers={"Authorization": f"Bearer {_gateway_token()}"})
     with gateway:
         kwargs["tools"] = kwargs["tools"] + gateway.list_tools_sync()
-        return _run_with_evidence(Agent(**kwargs), content)
+        return _run_with_evidence(Agent(**kwargs), content, recorder)
 
 
-def _result_text(block: dict) -> str:
-    parts = [c["text"] if "text" in c else json.dumps(c.get("json"), ensure_ascii=False) for c in block.get("content", [])]
+def _result_text(result: dict) -> str:
+    parts = [c["text"] if "text" in c else json.dumps(c.get("json"), ensure_ascii=False) for c in (result or {}).get("content", [])]
     return "\n".join(parts)
 
 
-def _run_with_evidence(agent: Agent, content: list) -> dict:
-    """Run one turn and return the reply plus every tool call made in this turn, as proof of real actions."""
-    # Memory restores earlier turns into agent.messages, so only look at messages added by this turn.
-    start = len(agent.messages)
-    reply = str(agent(content))
-    calls, results = {}, {}
-    for msg in agent.messages[start:]:
-        for block in msg.get("content", []):
-            if "toolUse" in block:
-                calls[block["toolUse"]["toolUseId"]] = block["toolUse"]
-            elif "toolResult" in block:
-                results[block["toolResult"]["toolUseId"]] = block["toolResult"]
-    evidence = []
-    for use_id, use in calls.items():
-        res = results.get(use_id, {})
+class EvidenceRecorder(HookProvider):
+    """Records every tool call of this turn the moment it finishes, as proof of real actions.
+
+    A hook is used instead of reading agent.messages, because the conversation manager trims
+    long histories in place, which would hide this turn's tool calls."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def register_hooks(self, registry: HookRegistry) -> None:
+        registry.add_callback(AfterToolCallEvent, self.record)
+
+    def record(self, event: AfterToolCallEvent) -> None:
+        result = event.result or {}
+        output = event.cancel_message or _result_text(result)
         # Mask long digit runs so a full ID number never reaches the browser.
-        output = re.sub(r"\d{10,}", "<masked>", _result_text(res))[:4000]
-        evidence.append({"tool": use["name"].split("___")[-1], "input": use.get("input"),
-                         "status": res.get("status", "no result"), "output": output})
-    return {"reply": reply, "evidence": evidence}
+        self.calls.append({"tool": event.tool_use["name"].split("___")[-1], "input": event.tool_use.get("input"),
+                           "status": "denied" if event.cancel_message else result.get("status", "unknown"),
+                           "output": re.sub(r"\d{10,}", "<masked>", output)[:4000]})
+
+
+def _run_with_evidence(agent: Agent, content: list, recorder: EvidenceRecorder) -> dict:
+    """Run one turn and return the reply plus the tool calls recorded during it."""
+    reply = str(agent(content))
+    return {"reply": reply, "evidence": recorder.calls}
 
 
 app = BedrockAgentCoreApp()
