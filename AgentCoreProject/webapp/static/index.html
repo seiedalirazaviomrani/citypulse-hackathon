@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5d4b">
+<title>GovEase</title>
+<style>
+  :root { --brand:#0b5d4b; --bg:#f3f5f4; --me:#0b5d4b; --bot:#fff; --line:#dde3e0; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; background: var(--bg); color:#1b2420;
+         display:flex; flex-direction:column; height:100dvh; }
+  header { background:var(--brand); color:#fff; display:flex; align-items:center; gap:.75rem;
+           padding:.6rem 1rem; padding-top:calc(.6rem + env(safe-area-inset-top)); }
+  header h1 { font-size:1.1rem; margin:0; flex:1; }
+  header small { display:block; font-weight:400; opacity:.8; font-size:.75rem; }
+  button { font:inherit; cursor:pointer; }
+  #lang { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:999px; padding:.45rem .9rem; min-height:44px; }
+  #chips { display:flex; gap:.5rem; overflow-x:auto; padding:.6rem 1rem; scrollbar-width:none; }
+  #chips button { white-space:nowrap; background:#fff; border:1px solid var(--line); border-radius:999px;
+                  padding:.5rem .9rem; min-height:44px; color:var(--brand); }
+  #log { flex:1; overflow-y:auto; padding:.5rem 1rem; display:flex; flex-direction:column; gap:.6rem; }
+  /* align-self:flex-end follows the writing direction, so bubbles flip correctly in RTL. */
+  .msg { max-width:88%; padding:.65rem .9rem; border-radius:1rem; line-height:1.5; overflow-wrap:anywhere; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .me { align-self:flex-end; background:var(--me); color:#fff; border-end-end-radius:.3rem; }
+  .bot { align-self:flex-start; background:var(--bot); border-end-start-radius:.3rem; }
+  .bot ul { margin:.3rem 0; padding-inline-start:1.2rem; }
+  .bot p { margin:.3rem 0; }
+  .sys { align-self:center; font-size:.8rem; color:#5a6a63; }
+  .err { align-self:center; background:#fde8e8; color:#8a1c1c; font-size:.85rem; }
+  .typing::after { content:"…"; animation: b 1s infinite; }
+  @keyframes b { 50% { opacity:.2; } }
+  form { display:flex; gap:.5rem; align-items:flex-end; padding:.6rem 1rem; padding-bottom:calc(.6rem + env(safe-area-inset-bottom));
+         background:#fff; border-top:1px solid var(--line); }
+  textarea { flex:1; resize:none; font:inherit; font-size:16px; /* 16px stops iOS zoom on focus */
+             border:1px solid var(--line); border-radius:1.2rem; padding:.65rem .9rem; max-height:7rem; min-height:44px; }
+  .icon { width:44px; height:44px; border-radius:50%; border:0; flex:none; background:#e8efec; color:var(--brand); font-size:1.2rem; }
+  #send { background:var(--brand); color:#fff; }
+  #send:disabled { opacity:.5; }
+  #file { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">GovEase<small id="sub"></small></h1>
+  <button id="lang" type="button"></button>
+</header>
+<div id="chips"></div>
+<main id="log" aria-live="polite"></main>
+<form id="form">
+  <button class="icon" type="button" id="attach" aria-label="Attach">📎</button>
+  <input id="file" type="file" accept="image/png,image/jpeg,application/pdf" capture="environment">
+  <textarea id="text" rows="1" dir="auto"></textarea>
+  <button class="icon" id="send" type="submit" aria-label="Send">➤</button>
+</form>
+<script>
+const T = {
+  en: { sub:"Family renewals · Omar Haddad", ph:"Type a message…", hello:"Hello Omar. Ask about your family's Emirates ID and visa renewals, or scan an ID.",
+        busy:"GovEase is working", attached:"Attached: ", err:"Something went wrong: ", bad:"Access code missing. Open the link printed by the server.",
+        chips:[["Family status","What is the renewal status of my family?"],
+               ["Scan Layla's ID",null,"samples/emirates-id-layla.pdf","I uploaded an Emirates ID. Who is it and what should they do?"],
+               ["Scan Yusuf's ID",null,"samples/emirates-id-yusuf.pdf","I uploaded an Emirates ID. Who is it and what should they do?"],
+               ["Scan Mariam's ID",null,"samples/emirates-id-mariam.pdf","I uploaded an Emirates ID. Who is it and what should they do?"],
+               ["Find an office","I want to renew now. Find the best office and time for the most urgent person."],
+               ["Notify me","Send me a reminder about the family renewals by email and SMS."]] },
+  ar: { sub:"تجديدات العائلة · عمر حداد", ph:"اكتب رسالتك…", hello:"مرحباً عمر. اسأل عن تجديد الهوية الإماراتية وإقامات أسرتك، أو امسح هوية ضوئياً.",
+        busy:"جارٍ العمل", attached:"تم إرفاق: ", err:"حدث خطأ: ", bad:"رمز الدخول مفقود. افتح الرابط الذي يعرضه الخادم.",
+        chips:[["حالة العائلة","ما حالة تجديد أفراد عائلتي؟"],
+               ["مسح هوية ليلى",null,"samples/emirates-id-layla.pdf","رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟"],
+               ["مسح هوية يوسف",null,"samples/emirates-id-yusuf.pdf","رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟"],
+               ["مسح هوية مريم",null,"samples/emirates-id-mariam.pdf","رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟"],
+               ["أقرب مكتب","أريد التجديد الآن. ابحث عن أفضل مكتب ووقت للشخص الأكثر إلحاحاً."],
+               ["أرسل تذكيراً","أرسل لي تذكيراً بتجديدات العائلة عبر البريد الإلكتروني والرسائل النصية."]] }
+};
+const $ = id => document.getElementById(id);
+const pin = new URLSearchParams(location.search).get("pin") || sessionStorage.pin || "";
+if (pin) sessionStorage.pin = pin;
+let lang = localStorage.lang || (navigator.language.startsWith("ar") ? "ar" : "en");
+let session = sessionStorage.session || (sessionStorage.session = crypto.randomUUID());
+let pendingKey = null, busy = false;
+
+function applyLang() {
+  const t = T[lang];
+  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  $("sub").textContent = t.sub; $("text").placeholder = t.ph; $("lang").textContent = lang === "ar" ? "EN" : "عربي";
+  $("chips").replaceChildren(...t.chips.map(([label, prompt, key, keyPrompt]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    b.onclick = () => send(prompt || keyPrompt, key); return b; }));
+}
+// Escape first, then allow only bold and bullet lists, so model output can never inject HTML.
+function render(text) {
+  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  let html = "", inList = false;
+  for (const line of text.split("\n")) {
+    const m = line.match(/^\s*[-*•]\s+(.*)/);
+    if (m) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(m[1])}</li>`; }
+    else { if (inList) { html += "</ul>"; inList = false; } if (line.trim()) html += `<p>${inline(line.replace(/^#+\s*/, ""))}</p>`; }
+  }
+  return html + (inList ? "</ul>" : "");
+}
+function add(cls, text, html) {
+  const d = document.createElement("div"); d.className = "msg " + cls; d.dir = "auto";
+  html ? d.innerHTML = render(text) : d.textContent = text;
+  $("log").append(d); $("log").scrollTop = $("log").scrollHeight; return d;
+}
+async function api(path, opts) {
+  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), "x-pin": pin } });
+  if (!r.ok) throw new Error(r.status === 401 ? T[lang].bad : (await r.json().catch(() => ({}))).detail || r.status);
+  return r.json();
+}
+async function send(text, key) {
+  text = (text || "").trim(); key = key || pendingKey;
+  if ((!text && !key) || busy) return;
+  busy = true; $("send").disabled = true; pendingKey = null;
+  add("me", text || T[lang].attached + key.split("/").pop());
+  const wait = add("bot typing", T[lang].busy);
+  try {
+    const r = await api("/api/chat", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: text || "Please check this document.", session_id: session, document_key: key, language: lang }) });
+    session = sessionStorage.session = r.session_id;
+    wait.className = "msg bot"; wait.innerHTML = render(r.reply);
+  } catch (e) { wait.className = "msg err"; wait.textContent = T[lang].err + e.message; }
+  busy = false; $("send").disabled = false; $("log").scrollTop = $("log").scrollHeight;
+}
+$("form").onsubmit = e => { e.preventDefault(); const v = $("text").value; $("text").value = ""; $("text").style.height = ""; send(v); };
+$("text").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
+$("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.lang = lang; applyLang(); };
+$("attach").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { pendingKey = (await api("/api/upload", { method: "POST", body: f })).document_key;
+        add("sys", T[lang].attached + f.name); }
+  catch (err) { add("err", T[lang].err + err.message); }
+};
+applyLang(); add("bot", T[lang].hello);
+</script>
+</body>
+</html>

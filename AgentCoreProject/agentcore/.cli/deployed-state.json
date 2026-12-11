@@ -1,0 +1,16 @@
+{
+  "targets": {
+    "default": {
+      "stackArn": "arn:aws:cloudformation:us-west-2:970052482854:stack/AgentCore-AgentCoreProject-default/51398a30-f545-11f1-b38e-06f392e3da17",
+      "resources": {
+        "credentials": {
+          "workshop-gateway-oauth": {
+            "credentialProviderArn": "arn:aws:bedrock-agentcore:us-west-2:970052482854:token-vault/default/oauth2credentialprovider/AgentCoreProject_default_workshop-gateway-oauth",
+            "clientSecretArn": "arn:aws:secretsmanager:us-west-2:970052482854:secret:bedrock-agentcore-identity!default/oauth2/AgentCoreProject_default_workshop-gateway-oauth-0770fc4e-wRCGtn",
+            "authorizerType": "OAuthCredentialProvider"
+          }
+        }
+      }
+    }
+  }
+}

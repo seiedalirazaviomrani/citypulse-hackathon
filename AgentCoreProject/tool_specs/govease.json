@@ -1,0 +1,207 @@
+[
+  {
+    "name": "extract_document",
+    "description": "Extract form fields from an uploaded document in the documents bucket, for example samples/national-id.pdf or samples/business-license.pdf.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_key"
+      ]
+    }
+  },
+  {
+    "name": "lookup_service",
+    "description": "Get required documents, fee, and timeline for a service. Accepts a service id (SVC-LICENSE-RENEW, SVC-ADDRESS-CHANGE, SVC-ID-RENEW, SVC-VEHICLE-REG) or a name such as 'business license renewal'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "service_type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "service_type"
+      ]
+    }
+  },
+  {
+    "name": "submit_application",
+    "description": "Submit an application and return its id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "service_type": {
+          "type": "string"
+        },
+        "form_data": {
+          "type": "object"
+        },
+        "citizen_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "service_type",
+        "form_data",
+        "citizen_id"
+      ]
+    }
+  },
+  {
+    "name": "check_status",
+    "description": "Return the status of an application.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "application_id"
+      ]
+    }
+  },
+  {
+    "name": "translate_text",
+    "description": "Translate text to the citizen's language (ISO code such as ar or en).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "target_language": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "target_language"
+      ]
+    }
+  },
+  {
+    "name": "identify_from_eid",
+    "description": "Read an uploaded Emirates ID scan (for example samples/emirates-id-layla.pdf), match its ID number to a family record, and return who the person is, their sponsor, and their EID and visa status.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_key"
+      ]
+    }
+  },
+  {
+    "name": "family_status",
+    "description": "List every dependent of a sponsor (sponsor_id such as CIT-03) with EID and visa expiry dates, days left, and state (ok, due_soon, expired), most urgent first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sponsor_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sponsor_id"
+      ]
+    }
+  },
+  {
+    "name": "renewal_guidance",
+    "description": "For one person (citizen_id such as CIT-12), return what must be renewed, in order, with the documents that fit their situation, fee, timeline, and finish date.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "citizen_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "citizen_id"
+      ]
+    }
+  },
+  {
+    "name": "notify_sponsor",
+    "description": "Send a notification to the sponsor by email and SMS. Only call after the sponsor has approved the text. Never include ID numbers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sponsor_id": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sponsor_id",
+        "subject",
+        "message"
+      ]
+    }
+  },
+  {
+    "name": "find_best_office",
+    "description": "Find the best office and appointment slot for a renewal, ranked by traffic-aware drive time and waiting time. earliest_date is YYYY-MM-DD. service_id is SVC-VISA-RENEW or SVC-EID-RENEW.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "citizen_id": {
+          "type": "string"
+        },
+        "service_id": {
+          "type": "string"
+        },
+        "earliest_date": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "citizen_id",
+        "service_id",
+        "earliest_date"
+      ]
+    }
+  },
+  {
+    "name": "book_appointment",
+    "description": "Reserve an appointment slot returned by find_best_office. Only call after the sponsor confirms the office and time.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "office_id": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "citizen_id": {
+          "type": "string"
+        },
+        "service_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "office_id",
+        "slot",
+        "citizen_id",
+        "service_id"
+      ]
+    }
+  }
+]

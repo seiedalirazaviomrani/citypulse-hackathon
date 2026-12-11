@@ -1,1 +1,11 @@
+TODOs:
+1.
+The impact statement (your beneficiary and measurable claim) at the top of the README.
+A short description of what the agent does and which tools and data it uses.
+The architecture diagram and a "what we would build next" note.
+
+
+
 Use: us.anthropic.claude-sonnet-5-5
+
+
