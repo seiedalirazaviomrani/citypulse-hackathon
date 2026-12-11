@@ -1,4 +1,8 @@
-# GovEase Family Renewals
+# Fawri | فوري
+
+<img src="AgentCoreProject/webapp/static/logo.jpg" alt="Fawri | فوري" width="320">
+
+Family Emirates ID and residency visa renewals, built on the GovEase agent kit.
 
 **Impact statement.** Omar Haddad sponsors his wife, his 19-year-old student son and his 6-year-old daughter. GovEase tells him about every Emirates ID (EID) and residency visa renewal at least 30 days before it expires. It gives each family member a document list that fits their own case, and it books the office and slot with the shortest drive plus wait. **Target: office visits per renewal drop from 3 to 1, with no lapsed IDs and no avoidable late fees.**
 
@@ -51,7 +55,7 @@ The documents bucket blocks public access and enforces server-side encryption. E
 
 ## Test the web app locally
 
-`AgentCoreProject/webapp/` is a mobile-first chat UI with Arabic (RTL) and English. A small FastAPI backend calls AgentCore Runtime with your local AWS credentials, so the browser never holds credentials.
+`AgentCoreProject/webapp/` is **Fawri | فوري**, a mobile-first chat UI with Arabic (RTL) and English. A small FastAPI backend calls AgentCore Runtime with your local AWS credentials, so the browser never holds credentials.
 
 ```bash
 cd AgentCoreProject

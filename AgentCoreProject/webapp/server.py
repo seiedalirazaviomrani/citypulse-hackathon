@@ -1,4 +1,4 @@
-"""Local test server for the GovEase agent.
+"""Local test server for Fawri | فوري, the web app for the GovEase agent.
 
 Serves the mobile web UI and proxies to AgentCore Runtime, so the browser never holds AWS credentials.
 Users sign in with their first name from the citizens table and the shared demo password.
@@ -106,6 +106,11 @@ def current(request: Request) -> dict:
 @app.get("/")
 def index() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "index.html")
+
+
+@app.get("/logo.jpg")
+def logo() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "logo.jpg", media_type="image/jpeg")
 
 
 @app.post("/api/login")
