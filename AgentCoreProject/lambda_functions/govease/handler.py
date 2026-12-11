@@ -14,6 +14,7 @@ APPS = _p("/app/workshop/govease/applications-table")
 DOCS_BUCKET = _p("/app/workshop/govease/documents-bucket")
 CITIZENS = _p("/app/workshop/govease/citizens-table")
 TOPIC_ARN = _p("/app/workshop/govease/status-topic-arn")
+PRIVATE_FIELDS = {"contact", "email", "phone", "home_lat", "home_lon"}
 def handler(event, context):
     # The Gateway passes "<target>___<tool>" in the client context; strip the target prefix.
     raw = context.client_context.custom["bedrockAgentCoreToolName"]
@@ -289,9 +290,38 @@ def book_appointment(office_id: str, slot: str, citizen_id: str, service_id: str
     return {"confirmed": True, "office_id": office_id, "slot": slot, "citizen_id": citizen_id, "service_id": service_id}
 
 
+# ---- Merged from the other deployment of this Lambda (get_citizen_profile) ----
+def _public(item):
+    """Drop contact details and mask ID numbers before anything reaches the model."""
+    out = {k: v for k, v in item.items() if k not in PRIVATE_FIELDS}
+    if out.get("eid_number"):
+        out["eid_number"] = "****" + str(out["eid_number"])[-4:]
+    return out
+
+
+def _all_citizens():
+    t = ddb.Table(CITIZENS)
+    r = t.scan()
+    items = r.get("Items", [])
+    while "LastEvaluatedKey" in r:
+        r = t.scan(ExclusiveStartKey=r["LastEvaluatedKey"])
+        items += r.get("Items", [])
+    return items
+
+
+def get_citizen_profile(citizen_id):
+    rows = _all_citizens()
+    me = next((r for r in rows if r.get("citizen_id") == citizen_id), None)
+    if not me:
+        return {"error": "citizen not found", "citizen_id": citizen_id}
+    deps = [_public(r) for r in rows if r.get("sponsor_id") == citizen_id]
+    return {"citizen": _public(me), "dependents": deps}
+
+
 TOOLS = {"extract_document": extract_document, "lookup_service": lookup_service,
          "submit_application": submit_application, "check_status": check_status,
          "book_appointment": book_appointment, "translate_text": translate_text,
          "identify_from_eid": identify_from_eid, "family_status": family_status,
          "renewal_guidance": renewal_guidance, "notify_sponsor": notify_sponsor,
-         "find_best_office": find_best_office, "live_route_to_office": live_route_to_office}
+         "find_best_office": find_best_office, "live_route_to_office": live_route_to_office,
+         "get_citizen_profile": get_citizen_profile}

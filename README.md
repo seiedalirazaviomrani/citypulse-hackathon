@@ -89,7 +89,7 @@ The quick-action buttons run the full workflow. The 📎 button uploads a PDF, P
 
 ## Prove that the agent acts
 
-Every agent reply carries **evidence**: the tools called in that turn, their inputs, status and raw output. The runtime collects it from the Strands message history (`toolUse` and `toolResult` blocks) and the web app shows it under each reply as **🔎 Proof: tool calls**. If no tool ran, the panel says so. Long digit runs are masked before they reach the browser.
+Every agent reply carries **evidence**: the tools called in that turn, their inputs, status and raw output. The runtime records each call with a Strands `AfterToolCallEvent` hook as soon as the tool finishes, so the record does not depend on the message history, which the conversation manager trims after 40 messages. Calls cancelled by `AccessGuard` appear with status `denied`. The web app shows the evidence under each reply as **🔎 Proof: tool calls**. If no tool ran, the panel says so. Long digit runs are masked before they reach the browser.
 
 ### Live traffic demo script
 
