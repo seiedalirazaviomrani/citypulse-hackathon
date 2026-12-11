@@ -11,12 +11,25 @@
   html, body { height: 100%; margin: 0; }
   body { font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; background: var(--bg); color:#1b2420;
          display:flex; flex-direction:column; height:100dvh; }
-  header { background:var(--brand); color:#fff; display:flex; align-items:center; gap:.75rem;
+  [hidden] { display:none !important; }
+  header { background:var(--brand); color:#fff; display:flex; align-items:center; gap:.5rem;
            padding:.6rem 1rem; padding-top:calc(.6rem + env(safe-area-inset-top)); }
-  header h1 { font-size:1.1rem; margin:0; flex:1; }
-  header small { display:block; font-weight:400; opacity:.8; font-size:.75rem; }
+  header h1 { font-size:1.1rem; margin:0; flex:1; min-width:0; }
+  header small { display:block; font-weight:400; opacity:.85; font-size:.75rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   button { font:inherit; cursor:pointer; }
-  #lang { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:999px; padding:.45rem .9rem; min-height:44px; }
+  .pill { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:999px; padding:.45rem .9rem; min-height:44px; }
+  /* Login */
+  #login { flex:1; display:flex; align-items:center; justify-content:center; padding:1.5rem; }
+  #login form { background:#fff; width:100%; max-width:22rem; border-radius:1rem; padding:1.5rem; box-shadow:0 2px 10px rgba(0,0,0,.08);
+                display:flex; flex-direction:column; gap:.8rem; }
+  #login h2 { margin:0 0 .3rem; font-size:1.2rem; color:var(--brand); }
+  #login label { font-size:.85rem; color:#4a5a53; display:flex; flex-direction:column; gap:.3rem; }
+  #login input { font-size:16px; padding:.7rem .9rem; border:1px solid var(--line); border-radius:.7rem; min-height:44px; }
+  #login .primary { background:var(--brand); color:#fff; border:0; border-radius:.7rem; min-height:48px; font-weight:600; }
+  #login .hint { font-size:.78rem; color:#5a6a63; margin:0; }
+  #loginErr { color:#8a1c1c; font-size:.85rem; min-height:1.2em; margin:0; }
+  /* Chat */
+  #chat { flex:1; display:flex; flex-direction:column; min-height:0; }
   #chips { display:flex; gap:.5rem; overflow-x:auto; padding:.6rem 1rem; scrollbar-width:none; }
   #chips button { white-space:nowrap; background:#fff; border:1px solid var(--line); border-radius:999px;
                   padding:.5rem .9rem; min-height:44px; color:var(--brand); }
@@ -31,63 +44,132 @@
   .err { align-self:center; background:#fde8e8; color:#8a1c1c; font-size:.85rem; }
   .typing::after { content:"…"; animation: b 1s infinite; }
   @keyframes b { 50% { opacity:.2; } }
-  form { display:flex; gap:.5rem; align-items:flex-end; padding:.6rem 1rem; padding-bottom:calc(.6rem + env(safe-area-inset-bottom));
-         background:#fff; border-top:1px solid var(--line); }
+  #form { display:flex; gap:.5rem; align-items:flex-end; padding:.6rem 1rem; padding-bottom:calc(.6rem + env(safe-area-inset-bottom));
+          background:#fff; border-top:1px solid var(--line); }
   textarea { flex:1; resize:none; font:inherit; font-size:16px; /* 16px stops iOS zoom on focus */
              border:1px solid var(--line); border-radius:1.2rem; padding:.65rem .9rem; max-height:7rem; min-height:44px; }
   .icon { width:44px; height:44px; border-radius:50%; border:0; flex:none; background:#e8efec; color:var(--brand); font-size:1.2rem; }
   #send { background:var(--brand); color:#fff; }
   #send:disabled { opacity:.5; }
   #file { display:none; }
+  details.proof { align-self:flex-start; max-width:88%; background:#eef5f2; border:1px dashed #9fbfb3; border-radius:.8rem;
+                  padding:.4rem .7rem; font-size:.8rem; margin-top:-.3rem; }
+  details.proof summary { cursor:pointer; color:var(--brand); font-weight:600; min-height:32px; display:flex; align-items:center; }
+  details.proof pre { direction:ltr; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; background:#fff;
+                      border-radius:.4rem; padding:.4rem; margin:.3rem 0; max-height:16rem; overflow:auto; font-size:.72rem; }
+  details.proof a { color:var(--brand); }
+  details.proof .denied { color:#8a1c1c; }
 </style>
 </head>
 <body>
 <header>
-  <h1 id="title">GovEase<small id="sub"></small></h1>
-  <button id="lang" type="button"></button>
+  <h1>GovEase<small id="sub"></small></h1>
+  <button class="pill" id="lang" type="button"></button>
+  <button class="pill" id="logout" type="button" hidden></button>
 </header>
-<div id="chips"></div>
-<main id="log" aria-live="polite"></main>
-<form id="form">
-  <button class="icon" type="button" id="attach" aria-label="Attach">📎</button>
-  <input id="file" type="file" accept="image/png,image/jpeg,application/pdf" capture="environment">
-  <textarea id="text" rows="1" dir="auto"></textarea>
-  <button class="icon" id="send" type="submit" aria-label="Send">➤</button>
-</form>
+
+<section id="login">
+  <form id="loginForm" autocomplete="on">
+    <h2 id="loginTitle"></h2>
+    <label><span id="userLabel"></span><input id="username" name="username" autocomplete="username" autocapitalize="none" required dir="auto"></label>
+    <label><span id="passLabel"></span><input id="password" name="password" type="password" autocomplete="current-password" inputmode="numeric" required dir="ltr"></label>
+    <p id="loginErr" role="alert"></p>
+    <button class="primary" id="loginBtn" type="submit"></button>
+    <p class="hint" id="loginHint"></p>
+  </form>
+</section>
+
+<section id="chat" hidden>
+  <div id="chips"></div>
+  <main id="log" aria-live="polite"></main>
+  <form id="form">
+    <button class="icon" type="button" id="attach" aria-label="Attach">📎</button>
+    <button class="icon" type="button" id="locate" aria-label="Use my location">📍</button>
+    <input id="file" type="file" accept="image/png,image/jpeg,application/pdf" capture="environment">
+    <textarea id="text" rows="1" dir="auto"></textarea>
+    <button class="icon" id="send" type="submit" aria-label="Send">➤</button>
+  </form>
+</section>
+
 <script>
+// Arabic display names for the seeded first names; anything else is shown as stored.
+const AR_NAMES = { Omar:"عمر", Layla:"ليلى", Yusuf:"يوسف", Mariam:"مريم", Aisha:"عائشة", David:"ديفيد" };
 const T = {
-  en: { sub:"Family renewals · Omar Haddad", ph:"Type a message…", hello:"Hello Omar. Ask about your family's Emirates ID and visa renewals, or scan an ID.",
-        busy:"GovEase is working", attached:"Attached: ", err:"Something went wrong: ", bad:"Access code missing. Open the link printed by the server.",
-        chips:[["Family status","What is the renewal status of my family?"],
-               ["Scan Layla's ID",null,"samples/emirates-id-layla.pdf","I uploaded an Emirates ID. Who is it and what should they do?"],
-               ["Scan Yusuf's ID",null,"samples/emirates-id-yusuf.pdf","I uploaded an Emirates ID. Who is it and what should they do?"],
-               ["Scan Mariam's ID",null,"samples/emirates-id-mariam.pdf","I uploaded an Emirates ID. Who is it and what should they do?"],
-               ["Find an office","I want to renew now. Find the best office and time for the most urgent person."],
-               ["Notify me","Send me a reminder about the family renewals by email and SMS."]] },
-  ar: { sub:"تجديدات العائلة · عمر حداد", ph:"اكتب رسالتك…", hello:"مرحباً عمر. اسأل عن تجديد الهوية الإماراتية وإقامات أسرتك، أو امسح هوية ضوئياً.",
-        busy:"جارٍ العمل", attached:"تم إرفاق: ", err:"حدث خطأ: ", bad:"رمز الدخول مفقود. افتح الرابط الذي يعرضه الخادم.",
-        chips:[["حالة العائلة","ما حالة تجديد أفراد عائلتي؟"],
-               ["مسح هوية ليلى",null,"samples/emirates-id-layla.pdf","رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟"],
-               ["مسح هوية يوسف",null,"samples/emirates-id-yusuf.pdf","رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟"],
-               ["مسح هوية مريم",null,"samples/emirates-id-mariam.pdf","رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟"],
-               ["أقرب مكتب","أريد التجديد الآن. ابحث عن أفضل مكتب ووقت للشخص الأكثر إلحاحاً."],
-               ["أرسل تذكيراً","أرسل لي تذكيراً بتجديدات العائلة عبر البريد الإلكتروني والرسائل النصية."]] }
+  en: { login:"Sign in", user:"Username (first name)", pass:"Password", go:"Sign in", out:"Sign out",
+        hint:"Demo users: omar, layla, yusuf, mariam, aisha, david.", bad:"Wrong username or password.",
+        roles:{ sponsor:"Family sponsor", dependent:"Dependent", citizen:"Citizen" },
+        hello:n => `Hello ${n}. How can I help you today?`, ph:"Type a message…",
+        busy:"GovEase is working", proof:"Proof: tool calls", noproof:"No tool was called for this reply.", verify:"Verify in Google Maps",
+        locOk:"Location attached: ", locErr:"Location unavailable. Use localhost or HTTPS, and allow location access.",
+        attached:"Attached: ", err:"Something went wrong: ", expired:"Your session ended. Please sign in again.",
+        scanQ:"I uploaded an Emirates ID. Who is it and what should they do?",
+        sponsor:d => [["Family status","What is the renewal status of my family?"],
+                      ...d.map(n => [`Scan ${n}'s ID`, null, n]),
+                      ["Find an office","I want to renew now. Find the best office and time for the most urgent person."],
+                      ["Notify me","Send me a reminder about the family renewals by email and SMS."]],
+        dependent:me => [["My status","What is the status of my Emirates ID and residency visa, and what should I do?"],
+                         ["Scan my ID", null, me],
+                         ["Find an office","Find the best office and time for my renewal."]],
+        citizen:() => [["Available services","Which services can I apply for, and what documents, fees and timelines do they need?"],
+                       ["Renew business license","What do I need to renew my business license, and what does it cost?"]],
+        traffic:[["Live traffic from Al Barsha","How long does it take right now to drive from Al Barsha, Dubai to each office, and how is the traffic?"],
+                 ["Live traffic from my location","How long does it take right now to drive from my current location to each office, and how is the traffic?",null,null,true]] },
+  ar: { login:"تسجيل الدخول", user:"اسم المستخدم (الاسم الأول)", pass:"كلمة المرور", go:"دخول", out:"خروج",
+        hint:"مستخدمو العرض: omar، layla، yusuf، mariam، aisha، david.", bad:"اسم المستخدم أو كلمة المرور غير صحيحة.",
+        roles:{ sponsor:"كفيل العائلة", dependent:"مكفول", citizen:"مواطن" },
+        hello:n => `مرحباً ${n}. كيف يمكنني مساعدتك اليوم؟`, ph:"اكتب رسالتك…",
+        busy:"جارٍ العمل", proof:"الإثبات: استدعاءات الأدوات", noproof:"لم تُستدعَ أي أداة لهذا الرد.", verify:"تحقق في خرائط Google",
+        locOk:"تم إرفاق الموقع: ", locErr:"الموقع غير متاح. استخدم localhost أو HTTPS واسمح بالوصول إلى الموقع.",
+        attached:"تم إرفاق: ", err:"حدث خطأ: ", expired:"انتهت الجلسة. سجّل الدخول مرة أخرى.",
+        scanQ:"رفعت هوية إماراتية. من صاحبها وماذا يجب أن تفعل؟",
+        sponsor:d => [["حالة العائلة","ما حالة تجديد أفراد عائلتي؟"],
+                      ...d.map(n => [`مسح هوية ${AR_NAMES[n] || n}`, null, n]),
+                      ["أقرب مكتب","أريد التجديد الآن. ابحث عن أفضل مكتب ووقت للشخص الأكثر إلحاحاً."],
+                      ["أرسل تذكيراً","أرسل لي تذكيراً بتجديدات العائلة عبر البريد الإلكتروني والرسائل النصية."]],
+        dependent:me => [["وضعي","ما حالة هويتي الإماراتية وإقامتي، وماذا يجب أن أفعل؟"],
+                         ["مسح هويتي", null, me],
+                         ["أقرب مكتب","ابحث عن أفضل مكتب ووقت لتجديدي."]],
+        citizen:() => [["الخدمات المتاحة","ما الخدمات التي يمكنني التقدم لها، وما المستندات والرسوم والمدة لكل منها؟"],
+                       ["تجديد الرخصة التجارية","ما الذي أحتاجه لتجديد رخصتي التجارية، وكم التكلفة؟"]],
+        traffic:[["الازدحام الآن من البرشا","كم يستغرق الوصول الآن بالسيارة من البرشا، دبي إلى كل مكتب؟ وكيف حالة الازدحام؟"],
+                 ["الازدحام الآن من موقعي","كم يستغرق الوصول الآن بالسيارة من موقعي الحالي إلى كل مكتب؟ وكيف حالة الازدحام؟",null,null,true]] }
 };
 const $ = id => document.getElementById(id);
-const pin = new URLSearchParams(location.search).get("pin") || sessionStorage.pin || "";
-if (pin) sessionStorage.pin = pin;
 let lang = localStorage.lang || (navigator.language.startsWith("ar") ? "ar" : "en");
-let session = sessionStorage.session || (sessionStorage.session = crypto.randomUUID());
-let pendingKey = null, busy = false;
+let me = null, pendingKey = null, pendingOrigin = null, busy = false;
 
+const displayName = n => lang === "ar" ? (AR_NAMES[n] || n) : n;
+function chips() {
+  const t = T[lang];
+  const own = me.role === "sponsor" ? t.sponsor(me.dependents) : me.role === "dependent" ? t.dependent(me.first_name) : t.citizen();
+  // A chip with a name in slot 2 is a scan of that person's sample card.
+  return [...own, ...t.traffic].map(([label, prompt, scanName, _k, needsLocation]) =>
+    ({ label, prompt: prompt || t.scanQ, key: scanName ? `samples/emirates-id-${scanName.toLowerCase()}.pdf` : null, needsLocation }));
+}
 function applyLang() {
   const t = T[lang];
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  $("sub").textContent = t.sub; $("text").placeholder = t.ph; $("lang").textContent = lang === "ar" ? "EN" : "عربي";
-  $("chips").replaceChildren(...t.chips.map(([label, prompt, key, keyPrompt]) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
-    b.onclick = () => send(prompt || keyPrompt, key); return b; }));
+  $("lang").textContent = lang === "ar" ? "EN" : "عربي";
+  $("loginTitle").textContent = t.login; $("userLabel").textContent = t.user; $("passLabel").textContent = t.pass;
+  $("loginBtn").textContent = t.go; $("loginHint").textContent = t.hint; $("logout").textContent = t.out;
+  $("text").placeholder = t.ph;
+  $("sub").textContent = me ? `${displayName(me.first_name)} · ${t.roles[me.role]}` : "";
+  if (me) $("chips").replaceChildren(...chips().map(c => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = c.label;
+    b.onclick = async () => { if (c.needsLocation && !(await locate())) return; send(c.prompt, c.key); };
+    return b; }));
 }
+function showChat(profile) {
+  me = profile;
+  if (!localStorage.lang) lang = profile.language === "ar" ? "ar" : "en";
+  $("login").hidden = true; $("chat").hidden = false; $("logout").hidden = false;
+  $("log").replaceChildren(); applyLang(); add("bot", T[lang].hello(displayName(me.first_name)));
+}
+function showLogin(message) {
+  me = null; $("chat").hidden = true; $("logout").hidden = true; $("login").hidden = false;
+  $("loginErr").textContent = message || ""; $("password").value = ""; applyLang();
+}
+
 // Escape first, then allow only bold and bullet lists, so model output can never inject HTML.
 function render(text) {
   const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -105,36 +187,76 @@ function add(cls, text, html) {
   html ? d.innerHTML = render(text) : d.textContent = text;
   $("log").append(d); $("log").scrollTop = $("log").scrollHeight; return d;
 }
-async function api(path, opts) {
-  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), "x-pin": pin } });
-  if (!r.ok) throw new Error(r.status === 401 ? T[lang].bad : (await r.json().catch(() => ({}))).detail || r.status);
+function el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
+function pretty(s) { try { return JSON.stringify(JSON.parse(s), null, 1); } catch { return s; } }
+function addProof(evidence) {
+  const t = T[lang], d = el("details"); d.className = "proof";
+  d.append(el("summary", `🔎 ${t.proof} (${evidence.length})`));
+  if (!evidence.length) d.append(el("p", t.noproof));
+  for (const ev of evidence) {
+    const head = el("b", `${ev.tool} · ${ev.status}`); if (ev.status !== "success") head.className = "denied";
+    d.append(head, el("pre", "input: " + JSON.stringify(ev.input)), el("pre", pretty(ev.output)));
+    // Only Google Maps links from our own tool become clickable.
+    for (const m of (ev.output || "").matchAll(/https:\/\/www\.google\.com\/maps\/dir\/\?[^"\s]+/g)) {
+      const a = el("a", "↗ " + t.verify); a.href = m[0]; a.target = "_blank"; a.rel = "noopener";
+      d.append(a, el("br"));
+    }
+  }
+  $("log").append(d); $("log").scrollTop = $("log").scrollHeight;
+}
+function locate() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) { add("err", T[lang].locErr); return resolve(false); }
+    navigator.geolocation.getCurrentPosition(p => {
+      pendingOrigin = `${p.coords.longitude.toFixed(5)},${p.coords.latitude.toFixed(5)}`;
+      add("sys", T[lang].locOk + pendingOrigin); resolve(true);
+    }, () => { add("err", T[lang].locErr); resolve(false); }, { enableHighAccuracy: true, timeout: 10000 });
+  });
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, { credentials: "same-origin", ...opts });
+  if (r.status === 401 && path !== "/api/login") { showLogin(T[lang].expired); throw new Error(T[lang].expired); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
   return r.json();
 }
 async function send(text, key) {
   text = (text || "").trim(); key = key || pendingKey;
   if ((!text && !key) || busy) return;
-  busy = true; $("send").disabled = true; pendingKey = null;
+  const origin = pendingOrigin;
+  busy = true; $("send").disabled = true; pendingKey = null; pendingOrigin = null;
   add("me", text || T[lang].attached + key.split("/").pop());
   const wait = add("bot typing", T[lang].busy);
   try {
     const r = await api("/api/chat", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: text || "Please check this document.", session_id: session, document_key: key, language: lang }) });
-    session = sessionStorage.session = r.session_id;
-    wait.className = "msg bot"; wait.innerHTML = render(r.reply);
+      body: JSON.stringify({ prompt: text || "Please check this document.", document_key: key, language: lang, origin }) });
+    wait.className = "msg bot"; wait.innerHTML = render(r.reply); addProof(r.evidence || []);
   } catch (e) { wait.className = "msg err"; wait.textContent = T[lang].err + e.message; }
   busy = false; $("send").disabled = false; $("log").scrollTop = $("log").scrollHeight;
 }
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault(); $("loginErr").textContent = ""; $("loginBtn").disabled = true;
+  try {
+    showChat(await api("/api/login", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: $("username").value, password: $("password").value }) }));
+  } catch (err) { $("loginErr").textContent = String(err.message).includes("Too many") ? err.message : T[lang].bad; }
+  $("loginBtn").disabled = false; $("password").value = "";
+};
+$("logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); showLogin(); };
 $("form").onsubmit = e => { e.preventDefault(); const v = $("text").value; $("text").value = ""; $("text").style.height = ""; send(v); };
 $("text").oninput = e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; };
 $("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.lang = lang; applyLang(); };
 $("attach").onclick = () => $("file").click();
+$("locate").onclick = () => locate();
 $("file").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { pendingKey = (await api("/api/upload", { method: "POST", body: f })).document_key;
-        add("sys", T[lang].attached + f.name); }
+  try { pendingKey = (await api("/api/upload", { method: "POST", body: f })).document_key; add("sys", T[lang].attached + f.name); }
   catch (err) { add("err", T[lang].err + err.message); }
 };
-applyLang(); add("bot", T[lang].hello);
+
+// Restore an existing session after a page reload.
+applyLang();
+fetch("/api/me").then(r => r.ok ? r.json() : null).then(p => p ? showChat(p) : showLogin());
 </script>
 </body>
 </html>

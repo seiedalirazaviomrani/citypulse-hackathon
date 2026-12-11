@@ -133,7 +133,7 @@
   },
   {
     "name": "notify_sponsor",
-    "description": "Send a notification to the sponsor by email and SMS. Only call after the sponsor has approved the text. Never include ID numbers.",
+    "description": "Queue a notification to the sponsor by email and SMS through Amazon SNS. Only call after the sponsor has approved the text. Never include ID numbers. The result reports acceptance by SNS, not delivery.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -201,6 +201,24 @@
         "slot",
         "citizen_id",
         "service_id"
+      ]
+    }
+  },
+  {
+    "name": "live_route_to_office",
+    "description": "Live-traffic drive time and distance right now from an origin to the GovEase offices, using Amazon Location. origin is a place name in the UAE (for example 'Al Barsha, Dubai' or '\u0627\u0644\u0628\u0631\u0634\u0627 \u062f\u0628\u064a') or 'lon,lat' from the device. office_id is optional (for example OFFICE-2); leave it empty to compare all offices. Returns minutes now, minutes without traffic, usual minutes, delay, traffic level, incidents, and a verify_url.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string"
+        },
+        "office_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "origin"
       ]
     }
   }

@@ -166,10 +166,14 @@ def notify_sponsor(sponsor_id: str, subject: str, message: str) -> dict:
     }.items():
         try:
             send()
-            result[channel] = "sent"
+            result[channel] = "accepted_by_sns"
         except Exception as exc:  # report the error class only, never message content
             result[channel] = f"failed: {type(exc).__name__}"
-    return {"sent": any(v == "sent" for v in result.values()), "channels": result}
+    # SNS accepting a message is not delivery: email needs a confirmed topic subscription,
+    # and UAE SMS needs a registered sender ID. Say so, so the agent never claims delivery.
+    return {"accepted": any(v == "accepted_by_sns" for v in result.values()), "delivered": "unknown",
+            "channels": result,
+            "note": "Accepted by Amazon SNS only. Delivery is not confirmed. Tell the sponsor it was queued, not received."}
 
 
 def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -218,6 +222,61 @@ def find_best_office(citizen_id: str, service_id: str, earliest_date: str) -> di
     return {"best": ranked[0] if ranked else None, "alternatives": ranked[1:3]}
 
 
+def _origin(origin: str) -> dict:
+    """'lon,lat' from the phone's GPS, or a place name resolved by Amazon Location Places (UAE only)."""
+    parts = [p.strip() for p in str(origin).split(",")]
+    if len(parts) == 2 and all(re.fullmatch(r"-?\d+(\.\d+)?", p) for p in parts):
+        return {"position": [float(parts[0]), float(parts[1])], "label": "current device location"}
+    places = boto3.client("geo-places", region_name=REGION)
+    hits = places.geocode(QueryText=origin, Filter={"IncludeCountries": ["ARE"]}, MaxResults=1)["ResultItems"]
+    if not hits:
+        return {}
+    return {"position": hits[0]["Position"], "label": hits[0].get("Title", origin)}
+
+
+def _traffic_level(now_s: int, free_s: int) -> str:
+    # Ratio of live duration to free-flow duration. Thresholds are a simple demo rule;
+    # delays under 2 minutes count as light so short trips are not over-reported.
+    ratio = now_s / free_s if free_s else 1
+    if now_s - free_s < 120 or ratio <= 1.15:
+        return "light"
+    return "moderate" if ratio <= 1.5 else "heavy"
+
+
+def live_route_to_office(origin: str, office_id: str = "") -> dict:
+    """Live-traffic drive from an origin to one office, or to every office when office_id is empty."""
+    start = _origin(origin)
+    if not start:
+        return {"error": "Origin not found in the UAE. Try a district name such as 'Al Barsha, Dubai'."}
+    routes = boto3.client("geo-routes", region_name=REGION)
+    offices = [o for o in _offices() if not office_id or o["service_id"] == office_id]
+    checked_at = datetime.now(timezone(timedelta(hours=4))).isoformat(timespec="seconds")
+    results = []
+    for o in offices:
+        dest = [float(o["lon"]), float(o["lat"])]
+        # DepartNow makes Amazon Location use live traffic and closures, not only historical patterns.
+        r = routes.calculate_routes(Origin=start["position"], Destination=dest, DepartNow=True, TravelMode="Car",
+                                    Traffic={"Usage": "UseTrafficData"},
+                                    LegAdditionalFeatures=["Summary", "TypicalDuration", "Incidents"])["Routes"][0]
+        leg = r["Legs"][0]["VehicleLegDetails"]
+        ov = leg["Summary"]["Overview"]
+        now_s, free_s, typ_s = ov["Duration"], ov.get("BestCaseDuration", ov["Duration"]), ov.get("TypicalDuration", ov["Duration"])
+        results.append({
+            "office_id": o["service_id"], "office": o["name"], "distance_km": round(ov["Distance"] / 1000, 1),
+            "minutes_now": round(now_s / 60), "minutes_no_traffic": round(free_s / 60), "minutes_typical": round(typ_s / 60),
+            "delay_minutes": round((now_s - free_s) / 60), "traffic_level": _traffic_level(now_s, free_s),
+            "vs_usual": "heavier than usual" if now_s > typ_s * 1.15 else "lighter than usual" if now_s < typ_s * 0.85 else "as usual",
+            "incidents": [i.get("Type") for i in leg.get("Incidents", [])],
+            # Independent cross-check: the same trip in Google Maps, which shows its own live traffic.
+            "verify_url": "https://www.google.com/maps/dir/?api=1&travelmode=driving"
+                          f"&origin={start['position'][1]},{start['position'][0]}&destination={dest[1]},{dest[0]}",
+            "raw_seconds": {"Duration": now_s, "BestCaseDuration": free_s, "TypicalDuration": typ_s},
+        })
+    results.sort(key=lambda x: x["minutes_now"])
+    return {"origin": start["label"], "checked_at_dubai": checked_at, "source": "Amazon Location Service Routes, DepartNow live traffic",
+            "routes": results}
+
+
 def book_appointment(office_id: str, slot: str, citizen_id: str, service_id: str) -> dict:
     """Reserve a slot. The condition makes the booking fail if someone else took it."""
     try:
@@ -235,4 +294,4 @@ TOOLS = {"extract_document": extract_document, "lookup_service": lookup_service,
          "book_appointment": book_appointment, "translate_text": translate_text,
          "identify_from_eid": identify_from_eid, "family_status": family_status,
          "renewal_guidance": renewal_guidance, "notify_sponsor": notify_sponsor,
-         "find_best_office": find_best_office}
+         "find_best_office": find_best_office, "live_route_to_office": live_route_to_office}
